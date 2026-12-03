@@ -3,6 +3,7 @@
 
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import { supabase } from "../../lib/supabase";
 import { calcularEconomiaClase, esClaseConMovimiento, esClaseEconomica, recalcularImportesBonos } from "../../lib/economia";
@@ -2896,7 +2897,7 @@ const ingresoMedio =
 
 
 
-              <div className="inline-flex w-full rounded-2xl border border-white/10 bg-white/10 p-1 xl:w-auto">
+              <div className="flex w-full flex-wrap rounded-2xl border border-white/10 bg-white/10 p-1 xl:w-auto">
 
                 {[
 
@@ -2934,6 +2935,8 @@ const ingresoMedio =
                   </button>
 
                 ))}
+
+                <Link href="/informes/reservas" className="flex-1 rounded-xl px-4 py-2.5 text-center text-sm font-semibold text-white/80 transition hover:bg-white/10 hover:text-white xl:flex-none">Reservas de pistas</Link>
 
               </div>
 

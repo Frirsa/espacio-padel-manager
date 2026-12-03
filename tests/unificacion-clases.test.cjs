@@ -142,3 +142,18 @@ test('Una cancelación sin cobro guarda el coste parcial sin generar deuda y con
   assert.equal((await get(id)).coste_pista_cancelacion, null);
   assert.equal(Number((await get(id)).coste_pista), 12);
 });
+
+test('Una reserva sin alumnos conserva el coste, no consume bonos ni genera importes pendientes', async t => {
+  const { db, save, get } = await fixture(t);
+  const datos = { concepto_clase: 'Reserva de pista', numero_participantes: 1,
+    importe_total: 0, ingreso_extra: 0, ingreso_extra_concepto: null,
+    coste_monitor: 0, coste_pista: 8, cobrada: true };
+  const id = await save(datos);
+  await save({ ...datos, estado: 'realizada' }, id);
+  const clase = await get(id);
+  assert.equal(Number(clase.coste_pista), 8);
+  assert.equal(Number(clase.importe_total), 0);
+  assert.equal((await db.query('select count(*)::int n from clase_alumnos')).rows[0].n, 0);
+  assert.equal((await db.query('select clases_restantes from bonos')).rows[0].clases_restantes, 5);
+  assert.equal((await db.query("select count(*)::int n from pagos where estado='pendiente' or importe<>0")).rows[0].n, 0);
+});

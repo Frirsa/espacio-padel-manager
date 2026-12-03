@@ -1542,6 +1542,16 @@ export default function ClasesPage() {
       }
 
       setFormularioAbierto(true);
+      if (modoDesdeAgenda === "reserva") {
+        setNombreConcepto("Reserva de pista");
+        setTipo("propia");
+        setModoCobroClase("total");
+        setModoCobroManual(true);
+        setImporteTotalClase("0");
+        setImporteTotalManual(true);
+        setEstadoPagoTotal("pagado");
+        setMensaje("Indica el club, el horario y el coste de pista. Puedes guardar la reserva sin seleccionar alumnos y con un ingreso de 0 €.");
+      }
       if (modoDesdeAgenda === "puntual" || parametros.get("sustituto") === "1") setMensaje("Selecciona el monitor que impartirá la clase durante tu ausencia.");
 
       const url =
