@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { PGlite } = require('@electric-sql/pglite');
-const migration = fs.readFileSync('supabase/migrations/20261228153000_google_calendar_borrados_pendientes.sql', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261228145831_google_calendar_borrados_pendientes.sql', 'utf8');
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
