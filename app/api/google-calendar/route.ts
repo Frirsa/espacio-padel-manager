@@ -1,7 +1,9 @@
 import { createSign } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { procesarBorradoDeClase, reintentarBorradosPendientes } from "../../../lib/googleCalendarDeleteQueue";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
@@ -300,11 +302,12 @@ async function buscarEventoPorClaseId(
   );
 
   if (!respuesta.ok) {
-    return null;
+    throw new Error("No se pudo buscar el evento en Google Calendar (HTTP " + respuesta.status + ").");
   }
 
   const datos = await respuesta.json();
-  const eventos = Array.isArray(datos?.items) ? datos.items : [];
+  if (!Array.isArray(datos?.items)) throw new Error("Google Calendar no devolvió una lista de eventos válida.");
+  const eventos = datos.items;
 
   const evento = eventos.find(
     (item: { id?: string; status?: string }) =>
@@ -335,60 +338,40 @@ export async function POST(request: NextRequest) {
     }
 
     const cuerpo = await request.json();
-    const accion = cuerpo?.accion as "upsert" | "delete";
+    const accion = cuerpo?.accion as "upsert" | "delete" | "retryDeletes";
     const clase = cuerpo?.clase as ClaseGoogle | undefined;
-
-    if (!clase?.id) {
-      return NextResponse.json(
-        { error: "Faltan los datos de la clase." },
-        { status: 400 }
-      );
-    }
-
-    const accessToken = await obtenerAccessToken();
+    const authorization = request.headers.get("authorization") || "";
     const calendario = encodeURIComponent(calendarId);
 
-    if (accion === "delete") {
-      let eventId = clase.google_calendar_event_id || null;
-
-      if (!eventId) {
-        eventId = await buscarEventoPorClaseId(
-          calendario,
-          accessToken,
-          clase.id
+    async function obtenerSolicitarGoogle() {
+      const token = await obtenerAccessToken();
+      return (sufijo: string, opciones: RequestInit) =>
+        llamarGoogle(
+          `${GOOGLE_CALENDAR_API}/calendars/${calendario}/events${sufijo}`,
+          token,
+          { ...opciones, signal: AbortSignal.timeout(6000) }
         );
-      }
+    }
 
-      if (!eventId) {
-        return NextResponse.json({ ok: true, eliminado: false });
-      }
+    if (accion === "retryDeletes") {
+      const resultado = await reintentarBorradosPendientes(authorization, obtenerSolicitarGoogle);
+      return NextResponse.json({ ok: true, ...resultado });
+    }
 
-      const respuesta = await llamarGoogle(
-        `${GOOGLE_CALENDAR_API}/calendars/${calendario}/events/${encodeURIComponent(
-          eventId
-        )}`,
-        accessToken,
-        { method: "DELETE" }
-      );
+    if (!clase?.id) {
+      return NextResponse.json({ error: "Faltan los datos de la clase." }, { status: 400 });
+    }
 
-      if (respuesta.status === 404 || respuesta.status === 410) {
-        return NextResponse.json({ ok: true, eliminado: false });
-      }
-
-      if (!respuesta.ok) {
-        const texto = await respuesta.text();
-        throw new Error(`Google Calendar no pudo borrar el evento. ${texto}`);
-      }
-
-      return NextResponse.json({ ok: true, eliminado: true });
+    if (accion === "delete") {
+      const resultado = await procesarBorradoDeClase(authorization, clase.id, obtenerSolicitarGoogle);
+      return NextResponse.json({ ok: true, ...resultado });
     }
 
     if (accion !== "upsert") {
-      return NextResponse.json(
-        { error: "Acción no válida." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Acción no válida." }, { status: 400 });
     }
+
+    const accessToken = await obtenerAccessToken();
 
     // Usamos los colores estándar de Google Calendar para mantener
     // compatibilidad con aplicaciones externas como Business Calendar.

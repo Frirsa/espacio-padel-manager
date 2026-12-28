@@ -15,8 +15,8 @@ export type ClaseGoogleCalendar = {
 };
 
 async function llamarApiGoogle(
-  accion: "upsert" | "delete",
-  clase: ClaseGoogleCalendar
+  accion: "upsert" | "delete" | "retryDeletes",
+  clase?: ClaseGoogleCalendar
 ) {
   const {
     data: { session },
@@ -47,6 +47,8 @@ async function llamarApiGoogle(
     ok: boolean;
     eventId?: string;
     eliminado?: boolean;
+    verificado?: boolean;
+    pendientes?: number;
   };
 }
 
@@ -84,11 +86,7 @@ export async function borrarClaseDeGoogleCalendar(
     "id" | "google_calendar_event_id"
   >
 ) {
-  if (!clase.google_calendar_event_id) {
-    return;
-  }
-
-  await llamarApiGoogle("delete", {
+  const resultado = await llamarApiGoogle("delete", {
     id: clase.id,
     google_calendar_event_id: clase.google_calendar_event_id,
     fecha: "",
@@ -97,4 +95,15 @@ export async function borrarClaseDeGoogleCalendar(
     tipo: "",
     estado: "",
   });
+  if (!resultado.verificado) {
+    throw new Error("Google Calendar aún no ha confirmado el borrado de la clase.");
+  }
+}
+
+export async function reintentarBorradosGoogleCalendar() {
+  const resultado = await llamarApiGoogle("retryDeletes");
+  if (typeof resultado.pendientes !== "number") {
+    throw new Error("No se pudo comprobar el estado de los borrados de Google Calendar.");
+  }
+  return resultado.pendientes;
 }
