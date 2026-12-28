@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
+import { reintentarBorradosGoogleCalendar } from "../lib/googleCalendarClient";
 
 type IconoNombre =
   | "dashboard"
@@ -119,6 +120,7 @@ export default function AppShell({
   const [comprobandoSesion, setComprobandoSesion] = useState(true);
   const [haySesion, setHaySesion] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [borradosGooglePendientes, setBorradosGooglePendientes] = useState<number | null>(null);
 
   useEffect(() => {
     comprobarSesion();
@@ -142,6 +144,38 @@ export default function AppShell({
   useEffect(() => {
     setMenuAbierto(false);
   }, [pathname]);
+
+  // El servidor conserva la cola incluso si se cierra el navegador. Al
+  // volver a abrir Manager o recuperar la conexión, continúa automáticamente.
+  useEffect(() => {
+    if (!haySesion || pathname === "/login" || pathname.startsWith("/copias")) return;
+    let activo = true;
+    let procesando = false;
+
+    async function revisarBorrados() {
+      if (!activo || procesando || !navigator.onLine || document.visibilityState === "hidden") return;
+      procesando = true;
+      try {
+        const pendientes = await reintentarBorradosGoogleCalendar();
+        if (activo) setBorradosGooglePendientes(pendientes);
+      } catch {
+        if (activo) setBorradosGooglePendientes(null);
+      } finally {
+        procesando = false;
+      }
+    }
+
+    void revisarBorrados();
+    const intervalo = window.setInterval(revisarBorrados, 60_000);
+    window.addEventListener("online", revisarBorrados);
+    document.addEventListener("visibilitychange", revisarBorrados);
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+      window.removeEventListener("online", revisarBorrados);
+      document.removeEventListener("visibilitychange", revisarBorrados);
+    };
+  }, [haySesion, pathname]);
 
   async function comprobarSesion() {
     const {
@@ -288,6 +322,11 @@ export default function AppShell({
         </header>
 
         <main className="min-w-0 pb-24 lg:pb-0 print:pb-0">
+          {borradosGooglePendientes !== null && borradosGooglePendientes > 0 && (
+            <div role="status" className="mx-4 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden">
+              Google Calendar: {borradosGooglePendientes} borrado(s) pendiente(s) de verificación. Manager los reintentará automáticamente.
+            </div>
+          )}
           {children}
         </main>
       </div>

@@ -1000,78 +1000,25 @@ export default function VistaHorarioAgenda({
     setMensajeAccion("");
 
     try {
-      let avisoGoogle = "";
+      // Registrar la eliminación en la misma transacción de Manager que
+      // devuelve bonos y elimina pagos/clase, antes de contactar con Google.
+      const { error: errorClase } = await supabase.rpc("borrar_clases_atomico", {
+        p_clase_ids: [clase.id],
+        p_serie_id: null,
+      });
+      if (errorClase) {
+        throw new Error(errorClase.message || "No se pudo borrar la clase de forma segura.");
+      }
 
+      let avisoGoogle = "";
       try {
         await borrarClaseDeGoogleCalendar({
           id: clase.id,
-          google_calendar_event_id:
-            clase.google_calendar_event_id,
+          google_calendar_event_id: clase.google_calendar_event_id,
         });
       } catch {
         avisoGoogle =
-          "Clase borrada en Manager, pero no se pudo borrar su evento de Google Calendar.";
-      }
-
-      const {
-        error: errorPagos,
-      } =
-        await supabase
-          .from("pagos")
-          .delete()
-          .eq(
-            "clase_id",
-            clase.id
-          );
-
-      if (errorPagos) {
-        throw new Error(
-          "No se pudieron eliminar los pagos asociados."
-        );
-      }
-
-      const {
-        error: errorClase,
-      } =
-        await supabase
-          .from("clases")
-          .delete()
-          .eq(
-            "id",
-            clase.id
-          );
-
-      if (errorClase) {
-        throw new Error(
-          "No se pudo borrar la clase."
-        );
-      }
-
-      let avisoBono = "";
-
-      if (
-        clase.estado ===
-        "realizada"
-      ) {
-        try {
-          for (
-            const participante of
-            clase.clase_alumnos
-          ) {
-            if (
-              participante.usa_bono &&
-              participante.bono_id
-            ) {
-              await ajustarBono(
-                participante.bono_id,
-                1
-              );
-            }
-          }
-        } catch {
-          avisoBono =
-            "Clase borrada, pero hubo un problema al devolver el bono.";
-        }
+          "Clase borrada en Manager. El borrado en Google Calendar queda pendiente y se reintentará automáticamente mientras Manager esté abierto.";
       }
 
       setClaseSeleccionada(
@@ -1080,15 +1027,8 @@ export default function VistaHorarioAgenda({
 
       await onClaseActualizada();
 
-      const avisos = [
-        avisoBono,
-        avisoGoogle,
-      ]
-        .filter(Boolean)
-        .join("\n");
-
-      if (avisos) {
-        window.alert(avisos);
+      if (avisoGoogle) {
+        window.alert(avisoGoogle);
       }
     } catch (error) {
       setMensajeAccion(

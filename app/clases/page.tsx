@@ -4429,7 +4429,7 @@ export default function ClasesPage() {
       setMensaje(
         mensajeBorrado +
           (falloGoogle
-            ? " · ⚠️ Algún evento no pudo borrarse de Google Calendar."
+            ? " · ⚠️ Algún borrado de Google Calendar queda pendiente; se reintentará automáticamente mientras Manager esté abierto."
             : "")
       );
 
