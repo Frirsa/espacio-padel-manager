@@ -61,6 +61,13 @@ export default function DriveCierrePage(){
   async function refreshClosure(){
     try{setClosure(await cierreCall<CierreEstado>());}catch{/* connection remains usable */}
   }
+  async function toggleClosure(){
+    if(!window.confirm(closure.activo?"¿Pausar el cierre automático? Tus archivos se conservarán.":"¿Activar el cierre automático del mes vencido el día 1?"))return;
+    setBusy(true);setMessage("");
+    try{await cierreCall({accion:closure.activo?"desactivar":"activar"});await refreshClosure();setMessage(closure.activo?"Cierre automático pausado.":"Cierre automático activado.");}
+    catch(e){setMessage(e instanceof Error?e.message:"No se pudo cambiar el cierre automático.");}
+    finally{setBusy(false);}
+  }
   async function closeMonth(){
     setBusy(true);setMessage("");
     try{
@@ -164,6 +171,7 @@ export default function DriveCierrePage(){
           <label className="text-sm font-bold text-slate-700">Mes vencido<input type="month" min="2026-10" max={mesAnterior()} value={selectedMes} onChange={e=>setSelectedMes(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" /></label>
           <button disabled={busy||!selectedMes||selectedMes>mesAnterior()} onClick={closeMonth} className="rounded-xl bg-[#00A79C] px-4 py-2 font-bold text-white disabled:opacity-50">Archivar mes seleccionado</button>
         </div>}
+        {closure.configurado&&status.conectado&&<button disabled={busy||(!closure.activo&&!["2026-10","2026-11"].every(m=>closure.cierres.some(c=>c.mes===m&&c.estado==="completo")))} onClick={toggleClosure} className="mt-4 rounded-lg border border-[#00A79C] px-4 py-2 text-sm font-bold text-[#007E78] disabled:opacity-40">{closure.activo?"Pausar cierre automático":"Activar cierre automático"}</button>}
         {closure.cierres.length>0&&<div className="mt-4 divide-y divide-slate-100">{closure.cierres.map(c=><div key={c.mes} className="py-2 text-sm"><strong>{c.mes}</strong> · {c.estado==="completo"?"✓ Archivado y verificado":c.estado==="preparando"?"En curso":"Pendiente de revisión"}
           {c.detalle?.error&&<p className="text-amber-800">{c.detalle.error}</p>}
           {c.detalle?.documentos&&<p className="text-slate-600">{c.detalle.documentos.length} PDF archivados</p>}

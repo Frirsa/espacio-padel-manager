@@ -25,6 +25,7 @@ test("scoped job: strict authorization, chronological series, exclusive leases, 
  const call=async(op,mes,secret,run=lease,payload=null)=>(await db.query("select public.google_drive_cierre_job($1,$2,$3,$4,$5) as r",[op,mes,secret,run,payload===null?null:JSON.stringify(payload)])).rows[0].r;
  await db.exec("set role anon");
  await assert.rejects(call("estado",null,"wrong"),/no configurado|no autorizado/i);
+ await assert.rejects(call("activar",null,hash),/Activación no autorizada/);
  await assert.rejects(db.query("select * from public.google_drive_cierre_config"),/permission denied/i);
  await assert.rejects(call("iniciar","2026-11-01",hash),/anterior pendiente/);
  const start=await call("iniciar","2026-10-01",hash);assert.equal(start.siguiente_numero,591);assert.equal(start.plan,null);
@@ -41,6 +42,12 @@ test("scoped job: strict authorization, chronological series, exclusive leases, 
  await call("completar","2026-10-01",hash,lease2,{documentos:[]});
  assert.equal((await call("iniciar","2026-10-01",hash)).completo,true);
  assert.equal((await call("iniciar","2026-11-01",hash)).siguiente_numero,592);
+ await db.exec("reset role; set role authenticated;"); 
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
+ await assert.rejects(call("activar",null,hash),/Completa y verifica primero/);
+ assert.equal((await call("desactivar",null,null)).activo,false);
+ await db.exec("reset role; select set_config('request.jwt.claim.sub','',false); set role anon;");
+ await assert.rejects(call("estado",null,hash),/no configurado|no autorizado/i);
  await db.exec("reset role");
  await db.query("insert into auth.users values($1)",[lease]);
  await db.exec("set role anon");

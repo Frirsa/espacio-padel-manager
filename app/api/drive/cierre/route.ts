@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {serverUser} from "../../../../lib/driveCierreDb";
 import {DRIVE_ORIGIN} from "../../../../lib/driveCierre";
-import {runMonthlyClose} from "../../../../lib/driveCierreJob";
+import {runMonthlyClose,hashCron} from "../../../../lib/driveCierreJob";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=120;
@@ -18,7 +18,14 @@ export async function POST(req:NextRequest){
  const ctx=await serverUser(req);
  if(!ctx)return json({error:"Inicia sesión."},401);
  try{
-  const {mes}=await req.json();
+  const {mes,accion}=await req.json();
+  if(accion==="activar"||accion==="desactivar"){
+   const secret=process.env.CRON_SECRET;
+   if(accion==="activar"&&(!secret||secret.length<32))return json({error:"La clave segura del programador aún no está configurada."},409);
+   const {data,error}=await ctx.db.rpc("google_drive_cierre_job",{operacion:accion,periodo:null,secreto_hash:accion==="activar"?hashCron(secret!):null});
+   if(error)return json({error:"Completa y verifica primero octubre y noviembre."},409);
+   return json(data);
+  }
   if(typeof mes!=="string")return json({error:"Mes no válido."},400);
   const result=await runMonthlyClose(ctx.db,mes);
   return json(result);

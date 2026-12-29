@@ -52,6 +52,19 @@ begin
     uid:=cfg.usuario_id;
   end if;
   if cfg.usuario_id is null or uid is null then raise exception 'Cierre no configurado o acceso no autorizado.'; end if;
+  if operacion='activar' then
+    if auth.uid() is null or secreto_hash is null or secreto_hash !~ '^[0-9a-f]{64}$' then raise exception 'Activación no autorizada.'; end if;
+    if not exists(select 1 from public.google_drive_cierre_ejecuciones where usuario_id=uid and mes='2026-10-01' and estado='completo')
+      or not exists(select 1 from public.google_drive_cierre_ejecuciones where usuario_id=uid and mes='2026-11-01' and estado='completo') then
+      raise exception 'Completa y verifica primero octubre y noviembre.';
+    end if;
+    update public.google_drive_cierre_config set cron_hash=secreto_hash,activo=true where usuario_id=uid;
+    return jsonb_build_object('activo',true);
+  elsif operacion='desactivar' then
+    if auth.uid() is null then raise exception 'Desactivación no autorizada.'; end if;
+    update public.google_drive_cierre_config set cron_hash=null,activo=false where usuario_id=uid;
+    return jsonb_build_object('activo',false);
+  end if;
   if operacion='estado' then
     return jsonb_build_object('activo',cfg.activo,'siguiente_numero',cfg.siguiente_numero,
       'cierres',coalesce((select jsonb_agg(jsonb_build_object('mes',to_char(mes,'YYYY-MM'),'estado',estado,'detalle',detalle) order by mes)
