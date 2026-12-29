@@ -80,3 +80,20 @@ test("las filas de autorización solo son visibles y editables por su propietari
  await db.exec("reset role; set role anon");
  await assert.rejects(db.query("select * from public.google_drive_cierre_conexiones"),/permission denied/);
 });
+test("archivado reservado: reintento tras respuesta perdida conserva el ID y no sobrescribe",async t=>{
+ const old=global.fetch;t.after(()=>global.fetch=old);
+ const bytes=Buffer.from("%PDF-dummy"),hash=crypto.createHash("md5").update(bytes).digest("hex");
+ const id="id_persistente",parent="rootid",name="Informe.pdf";let saved=null,uploads=0;
+ global.fetch=async (url,opt)=>{
+  const u=new URL(url);
+  if(u.pathname==="/drive/v3/files")return Response.json({files:saved?[saved]:[]});
+  if(u.pathname==="/drive/v3/files/"+id)return saved?Response.json(saved):new Response("",{status:404});
+  assert.equal(u.pathname,"/upload/drive/v3/files");uploads++;assert(Buffer.from(opt.body).includes(Buffer.from(id)));
+  saved={id,name,mimeType:"application/pdf",parents:[parent],md5Checksum:hash};
+  throw new Error("respuesta perdida");
+ };
+ await assert.rejects(h.uploadReservedPdf("scoped-test",parent,name,bytes,id),/respuesta perdida/);
+ assert.deepEqual(await h.uploadReservedPdf("scoped-test",parent,name,bytes,id),{id,reused:true});
+ assert.equal(uploads,1);
+ await assert.rejects(h.uploadReservedPdf("scoped-test",parent,name,Buffer.from("other"),id),/No se sobrescribe/);
+});

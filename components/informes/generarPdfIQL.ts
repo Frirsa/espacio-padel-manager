@@ -1,5 +1,5 @@
 import { gastoPistaClase } from "../../lib/economia";
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
 import type { Clase } from "./tipos";
@@ -11,7 +11,7 @@ import {
   obtenerNombreMes,
 } from "./utils";
 
-type DatosPdfIQL = {
+export type DatosPdfIQL = {
   mes: string;
   clasesParaClub: Clase[];
   clasesPropiasIQL: Clase[];
@@ -58,7 +58,7 @@ async function cargarLogoBase64() {
   );
 }
 
-export async function generarPdfIQL({
+export function crearPdfIQL({
   mes,
   clasesParaClub,
   clasesPropiasIQL,
@@ -67,11 +67,12 @@ export async function generarPdfIQL({
   saldoIQL,
   totalHorasClub,
   totalHorasPropias,
-}: DatosPdfIQL) {
+}: DatosPdfIQL, logo: string, compress = false) {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
     format: "a4",
+    compress,
   });
 
   const turquesa: ColorRGB = [
@@ -131,9 +132,6 @@ export async function generarPdfIQL({
   const margen = 15;
   const anchoContenido =
     anchoPagina - margen * 2;
-
-  const logo =
-    await cargarLogoBase64();
 
   function dibujarEncabezado() {
     doc.addImage(
@@ -796,7 +794,11 @@ export async function generarPdfIQL({
     );
   }
 
-  doc.save(
-    `Liquidacion_IQL_${mes}.pdf`
-  );
+  return doc;
+}
+
+// Conserva el flujo y nombre de descarga del PDF original en el navegador.
+export async function generarPdfIQL(datos: DatosPdfIQL) {
+  const logo = await cargarLogoBase64();
+  crearPdfIQL(datos, logo).save(`Liquidacion_IQL_${datos.mes}.pdf`);
 }
