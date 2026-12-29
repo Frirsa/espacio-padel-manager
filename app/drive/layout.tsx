@@ -1,0 +1,4 @@
+import Link from "next/link";
+export default function DriveInfoLayout({children}:{children:React.ReactNode}){
+ return <main className="min-h-screen bg-[#F6F8FA] text-[#0F2742]"><div className="mx-auto max-w-3xl px-5 py-10"><header className="mb-8 rounded-2xl bg-[#0F2742] p-6 text-white"><p className="text-xs font-bold uppercase tracking-widest text-[#4DD4CA]">Espacio Pádel Academy</p><p className="mt-1 text-2xl font-bold">Espacio Pádel Drive</p></header><article className="rounded-2xl bg-white p-6 leading-relaxed shadow-sm sm:p-8">{children}</article><footer className="mt-5 flex flex-wrap gap-4 text-sm font-semibold text-[#007E78]"><Link href="/drive">Inicio</Link><Link href="/drive/privacidad">Privacidad</Link><Link href="/drive/condiciones">Condiciones de uso</Link><Link href="/login">Acceso a Manager</Link></footer></div></main>;
+}

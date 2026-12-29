@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
 export default function MiCuentaPage() {
@@ -105,6 +106,10 @@ export default function MiCuentaPage() {
           </div>
         </section>
 
+        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-lg font-bold text-[#0F2742]">Google Drive · Contabilidad</h2><p className="mt-1 text-sm text-slate-600">Conexión limitada para archivar los informes y justificantes en tu Drive.</p></div>
+          <Link href="/mi-cuenta/drive" className="rounded-xl bg-[#00A79C] px-4 py-2 text-sm font-bold text-white">Configurar Drive</Link>
+        </section>
         {mensaje && (
           <section
             className={
