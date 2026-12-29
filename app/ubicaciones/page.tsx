@@ -1348,7 +1348,7 @@ export default function UbicacionesPage() {
                   <textarea
                     id="direccion-fiscal"
                     name="direccion_fiscal"
-                    rows={3}
+                    rows={4}
                     value={direccionFiscal}
                     onChange={(e) => setDireccionFiscal(e.target.value)}
                     placeholder={"Calle y número\nCódigo postal, localidad y provincia"}
@@ -1559,6 +1559,12 @@ export default function UbicacionesPage() {
                       ubicacion.tipo
                     );
 
+                  const datosFiscales = [
+                    { etiqueta: "Nombre fiscal / razón social", valor: ubicacion.razon_social?.trim() },
+                    { etiqueta: "Domicilio fiscal", valor: ubicacion.direccion_fiscal?.trim() },
+                    { etiqueta: "NIF / CIF", valor: ubicacion.nif_fiscal?.trim() },
+                  ].filter((dato) => dato.valor);
+
                   return (
                     <article
                       key={ubicacion.id}
@@ -1623,6 +1629,20 @@ export default function UbicacionesPage() {
                         </div>
                       </header>
 
+
+                      {datosFiscales.length > 0 && (
+                        <section aria-label="Datos fiscales" className="border-b border-slate-100 bg-slate-50/60 px-3 py-3.5 sm:px-4">
+                          <h4 className="text-xs font-bold text-[#17324D]">Datos fiscales</h4>
+                          <dl className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,0.65fr)]">
+                            {datosFiscales.map(({ etiqueta, valor }) => (
+                              <div key={etiqueta} className="min-w-0">
+                                <dt className="text-[9px] font-bold uppercase tracking-[0.07em] text-slate-500">{etiqueta}</dt>
+                                <dd className="mt-1 whitespace-pre-line text-xs font-medium leading-relaxed text-[#17324D] [overflow-wrap:anywhere]">{valor}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </section>
+                      )}
 
                       {/* RESUMEN COMPACTO MÓVIL */}
                       <div className="border-b border-slate-100 bg-white p-3 md:hidden">
