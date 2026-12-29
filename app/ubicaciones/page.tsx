@@ -8,6 +8,9 @@ type Ubicacion = {
   nombre: string;
   tipo: string;
   direccion: string | null;
+  razon_social: string | null;
+  direccion_fiscal: string | null;
+  nif_fiscal: string | null;
   coste_pista: number | null;
   activa: boolean;
 };
@@ -274,6 +277,10 @@ export default function UbicacionesPage() {
   const [direccion, setDireccion] =
     useState("");
 
+  const [razonSocial, setRazonSocial] = useState("");
+  const [direccionFiscal, setDireccionFiscal] = useState("");
+  const [nifFiscal, setNifFiscal] = useState("");
+
   const [costePista, setCostePista] =
     useState("");
 
@@ -443,6 +450,9 @@ export default function UbicacionesPage() {
     setNombre("");
     setTipo("club");
     setDireccion("");
+    setRazonSocial("");
+    setDireccionFiscal("");
+    setNifFiscal("");
     setCostePista("");
     setActiva(true);
 
@@ -464,6 +474,9 @@ export default function UbicacionesPage() {
       direccion:
         direccion ||
         null,
+      razon_social: razonSocial.trim() || null,
+      direccion_fiscal: direccionFiscal.trim() || null,
+      nif_fiscal: nifFiscal.trim() || null,
 
       coste_pista:
         costePista
@@ -549,6 +562,9 @@ export default function UbicacionesPage() {
       ubicacion.direccion ||
         ""
     );
+    setRazonSocial(ubicacion.razon_social || "");
+    setDireccionFiscal(ubicacion.direccion_fiscal || "");
+    setNifFiscal(ubicacion.nif_fiscal || "");
 
     setCostePista(
       String(
@@ -1303,6 +1319,57 @@ export default function UbicacionesPage() {
                   </div>
                 </div>
               )}
+
+              <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#17324D]">
+                  Datos fiscales
+                </legend>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Opcionales. Se utilizarán para las facturas de alquiler de pistas, sin sustituir el nombre ni la dirección habitual de la ubicación.
+                </p>
+                <div>
+                  <label htmlFor="razon-social" className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                    Nombre fiscal / razón social
+                  </label>
+                  <input
+                    id="razon-social"
+                    name="razon_social"
+                    type="text"
+                    value={razonSocial}
+                    onChange={(e) => setRazonSocial(e.target.value)}
+                    placeholder="Nombre legal que figura en la factura"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-[#17324D] outline-none transition placeholder:text-slate-400 focus:border-[#00A79C]/60 focus:ring-2 focus:ring-[#00A79C]/10"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="direccion-fiscal" className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                    Domicilio fiscal
+                  </label>
+                  <textarea
+                    id="direccion-fiscal"
+                    name="direccion_fiscal"
+                    rows={3}
+                    value={direccionFiscal}
+                    onChange={(e) => setDireccionFiscal(e.target.value)}
+                    placeholder={"Calle y número\nCódigo postal, localidad y provincia"}
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-[#17324D] outline-none transition placeholder:text-slate-400 focus:border-[#00A79C]/60 focus:ring-2 focus:ring-[#00A79C]/10"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="nif-fiscal" className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                    NIF / CIF
+                  </label>
+                  <input
+                    id="nif-fiscal"
+                    name="nif_fiscal"
+                    type="text"
+                    value={nifFiscal}
+                    onChange={(e) => setNifFiscal(e.target.value)}
+                    placeholder="Identificación fiscal"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-[#17324D] outline-none transition placeholder:text-slate-400 focus:border-[#00A79C]/60 focus:ring-2 focus:ring-[#00A79C]/10"
+                  />
+                </div>
+              </fieldset>
 
               <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2 xl:grid-cols-1">
                 <button
