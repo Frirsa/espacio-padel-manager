@@ -116,6 +116,7 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const paginaDrivePublica = ["/drive", "/drive/privacidad", "/drive/condiciones"].includes(pathname);
 
   const [comprobandoSesion, setComprobandoSesion] = useState(true);
   const [haySesion, setHaySesion] = useState(false);
@@ -131,7 +132,7 @@ export default function AppShell({
       setHaySesion(!!session);
       setComprobandoSesion(false);
 
-      if (!session && pathname !== "/login") {
+      if (!session && pathname !== "/login" && !paginaDrivePublica) {
         router.replace("/login");
       }
     });
@@ -139,7 +140,7 @@ export default function AppShell({
     return () => {
       subscription.unsubscribe();
     };
-  }, [pathname, router]);
+  }, [pathname, router, paginaDrivePublica]);
 
   useEffect(() => {
     setMenuAbierto(false);
@@ -148,7 +149,7 @@ export default function AppShell({
   // El servidor conserva la cola incluso si se cierra el navegador. Al
   // volver a abrir Manager o recuperar la conexión, continúa automáticamente.
   useEffect(() => {
-    if (!haySesion || pathname === "/login" || pathname.startsWith("/copias")) return;
+    if (!haySesion || pathname === "/login" || paginaDrivePublica || pathname.startsWith("/copias")) return;
     let activo = true;
     let procesando = false;
 
@@ -175,7 +176,7 @@ export default function AppShell({
       window.removeEventListener("online", revisarBorrados);
       document.removeEventListener("visibilitychange", revisarBorrados);
     };
-  }, [haySesion, pathname]);
+  }, [haySesion, pathname, paginaDrivePublica]);
 
   async function comprobarSesion() {
     const {
@@ -185,7 +186,7 @@ export default function AppShell({
     setHaySesion(!!session);
     setComprobandoSesion(false);
 
-    if (!session && pathname !== "/login") {
+    if (!session && pathname !== "/login" && !paginaDrivePublica) {
       router.replace("/login");
     }
   }
@@ -199,7 +200,7 @@ export default function AppShell({
     return ruta === "/" ? pathname === "/" : pathname.startsWith(ruta);
   }
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || paginaDrivePublica) {
     return <>{children}</>;
   }
 
