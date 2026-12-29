@@ -138,3 +138,34 @@ test('Migración aditiva: conserva las ubicaciones antiguas, es repetible y no a
   await db.exec('reset role; set role anon');
   await assert.rejects(db.query('select nif_fiscal from public.ubicaciones'), /permission denied/);
 });
+
+test('Domicilio fiscal tiene cuatro líneas visibles y sigue siendo ampliable', async () => {
+  const app = await montar([{ ...ubicacion, ...datosFiscal }]);
+  app.click('Editar');
+  const domicilio = app.campo('direccion_fiscal');
+  assert.equal(domicilio.type, 'textarea');
+  assert.equal(domicilio.props.rows, 4);
+  assert.match(domicilio.props.className, /\bresize-y\b/);
+  assert.equal(domicilio.props.value, datosFiscal.direccion_fiscal);
+});
+
+test('La tarjeta del directorio muestra los tres datos fiscales completos con saltos de línea', async () => {
+  const app = await montar([{ ...ubicacion, ...datosFiscal }]);
+  const [tarjeta] = nodos(app.render(), n => n.type === 'article');
+  const [fiscal] = nodos(tarjeta, n => n.type === 'section' && n.props['aria-label'] === 'Datos fiscales');
+  assert.ok(fiscal);
+  assert.deepEqual(nodos(fiscal, n => n.type === 'dt').map(texto), ['Nombre fiscal / razón social', 'Domicilio fiscal', 'NIF / CIF']);
+  const valores = nodos(fiscal, n => n.type === 'dd');
+  assert.deepEqual(valores.map(texto), Object.values(datosFiscal));
+  assert.match(valores[1].props.className, /whitespace-pre-line/);
+  assert.doesNotMatch(valores[1].props.className, /truncate|line-clamp/);
+});
+
+test('Las tarjetas sin información fiscal no muestran sección y las parciales solo muestran valores guardados', async () => {
+  const app = await montar([ubicacion, { ...ubicacion, id: 'b', nombre: 'Otra pista', nif_fiscal: datosFiscal.nif_fiscal, razon_social: ' ' }]);
+  const tarjetas = nodos(app.render(), n => n.type === 'article');
+  const seccion = t => nodos(t, n => n.type === 'section' && n.props['aria-label'] === 'Datos fiscales');
+  assert.equal(seccion(tarjetas[0]).length, 0);
+  assert.equal(seccion(tarjetas[1]).length, 1);
+  assert.deepEqual(nodos(seccion(tarjetas[1])[0], n => n.type === 'dd').map(texto), [datosFiscal.nif_fiscal]);
+});
