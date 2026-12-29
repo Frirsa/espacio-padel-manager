@@ -38,10 +38,45 @@ async function driveCall<T>(input?:object):Promise<T>{
   return data as T;
 }
 type Status={conectado:boolean;carpetas:FolderMap};
+type CierreEstado={configurado:boolean;activo:boolean;siguiente_numero?:number;cierres:{mes:string;estado:string;detalle?:{error?:string;documentos?:{nombre:string;numero:string|null}[]}}[]};
+async function cierreCall<T>(input?:object):Promise<T>{
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session)throw new Error("Inicia sesión.");
+  const res=await fetch("/api/drive/cierre",{method:input?"POST":"GET",headers:{Authorization:"Bearer "+session.access_token,...input?{"Content-Type":"application/json"}:{}},body:input?JSON.stringify(input):undefined,cache:"no-store"});
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error||"No se pudo completar el cierre.");
+  return data as T;
+}
+const mesAnterior=()=>{
+ const parts=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",timeZone:"Europe/Madrid"}).formatToParts(new Date());
+ const y=Number(parts.find(p=>p.type==="year")!.value),m=Number(parts.find(p=>p.type==="month")!.value);
+ return `${m===1?y-1:y}-${String(m===1?12:m-1).padStart(2,"0")}`;
+};
 export default function DriveCierrePage(){
   const [status,setStatus]=useState<Status>({conectado:false,carpetas:{}});
   const [busy,setBusy]=useState(true);
   const [message,setMessage]=useState("");
+  const [closure,setClosure]=useState<CierreEstado>({configurado:false,activo:false,cierres:[]});
+  const [selectedMes,setSelectedMes]=useState("2026-10");
+  async function refreshClosure(){
+    try{setClosure(await cierreCall<CierreEstado>());}catch{/* connection remains usable */}
+  }
+  async function toggleClosure(){
+    if(!window.confirm(closure.activo?"¿Pausar el cierre automático? Tus archivos se conservarán.":"¿Activar el cierre automático del mes vencido el día 1?"))return;
+    setBusy(true);setMessage("");
+    try{await cierreCall({accion:closure.activo?"desactivar":"activar"});await refreshClosure();setMessage(closure.activo?"Cierre automático pausado.":"Cierre automático activado.");}
+    catch(e){setMessage(e instanceof Error?e.message:"No se pudo cambiar el cierre automático.");}
+    finally{setBusy(false);}
+  }
+  async function closeMonth(){
+    setBusy(true);setMessage("");
+    try{
+      const data=await cierreCall<{completo:boolean;reutilizado:boolean}>({mes:selectedMes});
+      setMessage(data.reutilizado?"El cierre ya estaba archivado. No se ha duplicado.":"Cierre archivado y verificado en Google Drive.");
+      await refreshClosure();
+    }catch(e){setMessage(e instanceof Error?e.message:"Cierre pendiente.");await refreshClosure();}
+    finally{setBusy(false);}
+  }
   useEffect(()=>{
     async function init(){
       try{
@@ -54,6 +89,7 @@ export default function DriveCierrePage(){
           if(result==="error")setMessage("No se completó la autorización. Puedes intentarlo de nuevo.");
         }
         if(result)history.replaceState(null,"",location.pathname);
+        await refreshClosure();
       }catch(e){setMessage(e instanceof Error?e.message:"No se pudo consultar la conexión.");}
       finally{setBusy(false);}
     }
@@ -127,7 +163,20 @@ export default function DriveCierrePage(){
         <button disabled={busy||!status.carpetas[ROOT]} onClick={testUpload} className="mt-5 rounded-xl bg-[#00A79C] px-4 py-2 font-bold text-white disabled:opacity-50">Probar archivado sin datos personales</button>
         <p className="mt-2 text-xs text-slate-500">Crea un PDF de prueba sin contenido contable. Repetir la prueba no duplica el fichero.</p>
       </section>}
-      <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><strong>Cierre automático:</strong> todavía no activado. Primero debemos validar la conexión y los informes; esta pantalla no cambia clases, cobros ni facturas.</section>
+      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-xl font-bold text-[#0F2742]">3. Cierre mensual</h2>
+        <p className="mt-2 text-sm text-slate-600"><strong>Cierre automático: </strong>{closure.activo?"Activado. Día 1, mes vencido. Los intentos incompletos se vuelven a comprobar.":"Pendiente de activación."}</p>
+        <p className="mt-2 text-sm text-slate-600">Guarda la liquidación completa IQL, el informe mensual completo y un resumen interno de alquiler por ubicación. No cambia clases, cobros ni estados. Los resúmenes no sustituyen las facturas originales de los proveedores.</p>
+        {closure.configurado&&status.conectado&&<div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="text-sm font-bold text-slate-700">Mes vencido<input type="month" min="2026-10" max={mesAnterior()} value={selectedMes} onChange={e=>setSelectedMes(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <button disabled={busy||!selectedMes||selectedMes>mesAnterior()} onClick={closeMonth} className="rounded-xl bg-[#00A79C] px-4 py-2 font-bold text-white disabled:opacity-50">Archivar mes seleccionado</button>
+        </div>}
+        {closure.configurado&&status.conectado&&<button disabled={busy||(!closure.activo&&!["2026-10","2026-11"].every(m=>closure.cierres.some(c=>c.mes===m&&c.estado==="completo")))} onClick={toggleClosure} className="mt-4 rounded-lg border border-[#00A79C] px-4 py-2 text-sm font-bold text-[#007E78] disabled:opacity-40">{closure.activo?"Pausar cierre automático":"Activar cierre automático"}</button>}
+        {closure.cierres.length>0&&<div className="mt-4 divide-y divide-slate-100">{closure.cierres.map(c=><div key={c.mes} className="py-2 text-sm"><strong>{c.mes}</strong> · {c.estado==="completo"?"✓ Archivado y verificado":c.estado==="preparando"?"En curso":"Pendiente de revisión"}
+          {c.detalle?.error&&<p className="text-amber-800">{c.detalle.error}</p>}
+          {c.detalle?.documentos&&<p className="text-slate-600">{c.detalle.documentos.length} PDF archivados</p>}
+        </div>)}</div>}
+      </section>
     </div>
   </main>;
 }

@@ -1,4 +1,4 @@
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { calcularEconomiaClase, esClaseConMovimiento, gastoPistaClase, gastoMonitorClase } from "../../lib/economia";
 
@@ -28,7 +28,7 @@ type ClaseInforme = Clase & {
   }[];
 };
 
-type DatosPdfEconomico = {
+export type DatosPdfEconomico = {
   mes: string;
   clases: ClaseInforme[];
   totalIngresos: number;
@@ -94,18 +94,19 @@ function textoTipoClase(
   return tipo;
 }
 
-export async function generarPdfEconomico({
+export function crearPdfEconomico({
   mes,
   clases,
   totalIngresos,
   totalGastos,
-}: DatosPdfEconomico) {
+}: DatosPdfEconomico, logo: string, compress = false) {
   const clasesInforme = clases.filter(esClaseConMovimiento);
   const doc = new jsPDF({
     orientation:
       "portrait",
     unit: "mm",
     format: "a4",
+    compress,
   });
 
   const turquesa: ColorRGB = [
@@ -173,9 +174,6 @@ export async function generarPdfEconomico({
   const anchoContenido =
     anchoPagina -
     margen * 2;
-
-  const logo =
-    await cargarLogoBase64();
 
   const resultadoFinal =
     totalIngresos -
@@ -786,10 +784,12 @@ export async function generarPdfEconomico({
     );
   }
 
-  const nombreArchivo =
-    `Informe_Mensual_Completo_${mes}.pdf`;
+  return doc;
+}
 
-  doc.save(
-    nombreArchivo
-  );
+
+// Conserva el flujo y nombre de descarga del PDF original en el navegador.
+export async function generarPdfEconomico(datos: DatosPdfEconomico) {
+  const logo = await cargarLogoBase64();
+  crearPdfEconomico(datos, logo).save(`Informe_Mensual_Completo_${datos.mes}.pdf`);
 }

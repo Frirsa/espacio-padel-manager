@@ -137,3 +137,59 @@ export async function uploadPdf(access:string,parent:string,name:string,bytes:Bu
   if(!saved.id||saved.md5Checksum!==hash||saved.mimeType!=="application/pdf"||!saved.parents?.includes(parent))throw new Error("Drive no confirmó la integridad del archivo; revisa antes de repetir.");
   return {id:saved.id,reused:false};
 }
+
+// Assign a Drive identifier before sending any bytes. Persist in our ledger first;
+// retries use the same identifier even when Drive accepted a request but its response was lost.
+export async function generateDriveIds(access:string,count:number){
+  if(!Number.isInteger(count)||count<1||count>100)throw new Error("Cantidad de archivos no válida.");
+  const res=await fetch(DRIVE_API+"/files/generateIds?"+new URLSearchParams({count:String(count),space:"drive",type:"files"}),{headers:{Authorization:"Bearer "+access},cache:"no-store"});
+  if(!res.ok)throw new Error("No se pudieron reservar identificadores de Drive.");
+  const ids=(await res.json() as {ids?:string[]}).ids;
+  if(!ids||ids.length!==count||new Set(ids).size!==count||ids.some(id=>!/^[a-zA-Z0-9_-]{6,160}$/.test(id)))throw new Error("Identificadores de Drive no válidos.");
+  return ids;
+}
+export async function getDriveFile(access:string,id:string){
+  if(!/^[a-zA-Z0-9_-]{6,160}$/.test(id))throw new Error("Identificador de Drive no válido.");
+  const r=await fetch(DRIVE_API+"/files/"+encodeURIComponent(id)+"?fields=id,name,mimeType,parents,trashed,md5Checksum,capabilities(canAddChildren)",{headers:{Authorization:"Bearer "+access},cache:"no-store"});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error("No se pudo verificar un archivo de Drive.");
+  return r.json() as Promise<DriveFolder&{md5Checksum?:string}>;
+}
+export async function ensureArchiveFolder(access:string,path:string,map:FolderMap,reservedId:string,allowCreate:boolean){
+  const linked=map[path],parent=map[path.split("/").slice(0,-1).join("/")];
+  if(linked){validateFolder(await getFolder(access,linked),path,map);return linked;}
+  if(!parent)throw new Error("Falta vincular la carpeta superior.");
+  const name=path.split("/").at(-1)!;
+  const found=await listExact(access,parent,name);
+  if(found.length>1)throw new Error("Hay carpetas duplicadas en Drive; requiere revisión.");
+  if(found.length===1){const folder=await getFolder(access,found[0].id);validateFolder(folder,path,map);return folder.id;}
+  if(!allowCreate)throw new Error("Vincula la carpeta contable ya existente antes de archivar.");
+  const prior=await getDriveFile(access,reservedId);
+  if(prior){validateFolder(prior,path,map);return prior.id;}
+  const res=await fetch(DRIVE_API+"/files?fields=id,name,mimeType,parents,trashed,capabilities(canAddChildren)",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({id:reservedId,name,mimeType:FOLDER_MIME,parents:[parent]}),cache:"no-store"});
+  if(!res.ok&&res.status!==409)throw new Error("No se pudo crear la carpeta de cierre.");
+  const folder=await getFolder(access,reservedId);validateFolder(folder,path,map);return folder.id;
+}
+export async function uploadReservedPdf(access:string,parent:string,name:string,bytes:Buffer,id:string){
+  const hash=createHash("md5").update(bytes).digest("hex");
+  const matches=await listExact(access,parent,name);
+  if(matches.length>1)throw new Error("Hay archivos duplicados; no se sobrescribe.");
+  if(matches.length===1){
+    const same=matches[0];
+    if(same.mimeType==="application/pdf"&&same.md5Checksum===hash&&same.parents?.includes(parent))return {id:same.id,reused:true};
+    throw new Error("Ya existe un archivo con ese nombre y distinto contenido. No se sobrescribe.");
+  }
+  const verify=(saved:Awaited<ReturnType<typeof getDriveFile>>)=>{
+    if(!saved||saved.trashed||saved.name!==name||saved.md5Checksum!==hash||saved.mimeType!=="application/pdf"||!saved.parents?.includes(parent))throw new Error("Drive no confirmó la integridad del archivo; revisa antes de repetir.");
+    return {id:saved.id,reused:true};
+  };
+  const existing=await getDriveFile(access,id);
+  if(existing)return verify(existing);
+  const boundary="epm-"+randomBytes(20).toString("hex");
+  const meta=JSON.stringify({id,name,mimeType:"application/pdf",parents:[parent]});
+  const body=Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`),bytes,Buffer.from(`\r\n--${boundary}--\r\n`)]);
+  const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":`multipart/related; boundary=${boundary}`},body:new Uint8Array(body),cache:"no-store"});
+  if(!r.ok&&r.status!==409)throw new Error("No se pudo guardar el PDF en Drive.");
+  const saved=verify(await getDriveFile(access,id));
+  return {...saved,reused:r.status===409};
+}
