@@ -879,7 +879,9 @@ export default function TarifasPage() {
         valores:
           valoresComerciales,
         anio:
-          new Date().getFullYear(),
+          /^\d{4} VIP$/i.test(tarifaComercialSeleccionada)
+            ? Number(tarifaComercialSeleccionada.slice(0, 4))
+            : new Date().getFullYear(),
         nombreTarifa:
           tarifaComercialSeleccionada ===
           "normal"
