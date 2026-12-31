@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingIncludes: {
+    "/api/copias/codigo": ["./.copia-integral/codigo.zip"],
+  },
 };
 
 export default nextConfig;

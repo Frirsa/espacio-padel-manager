@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { generarCopiaIntegral } from "../../lib/copiaIntegral";
 
 const tablas = [
   "monitores",
@@ -104,6 +105,7 @@ function IconoRestaurar() {
 
 export default function CopiasPage() {
   const [generando, setGenerando] = useState(false);
+  const [generandoIntegral, setGenerandoIntegral] = useState(false);
   const [restaurando, setRestaurando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [archivoSeleccionado, setArchivoSeleccionado] =
@@ -201,6 +203,29 @@ export default function CopiasPage() {
       );
     } finally {
       setGenerando(false);
+    }
+  }
+
+  async function descargarIntegral() {
+    setGenerandoIntegral(true);
+    setMensaje("");
+    try {
+      const resultado = await generarCopiaIntegral(supabase, setMensaje);
+      const fecha = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date(resultado.fecha)).replace(" ","_").replaceAll(":","-");
+      const archivo = new Blob([new Uint8Array(resultado.bytes)], { type:"application/zip" });
+      const url = URL.createObjectURL(archivo);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `Espacio_Padel_Manager_Copia_Integral_${fecha}.zip`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setMensaje(`✅ Copia integral preparada: ${resultado.registros} registros y ${resultado.fotos} fotografías. Comprueba que se haya guardado el ZIP.`);
+    } catch (error) {
+      setMensaje("❌ " + (error instanceof Error ? error.message : "No se pudo generar la copia integral."));
+    } finally {
+      setGenerandoIntegral(false);
     }
   }
 
@@ -424,7 +449,7 @@ export default function CopiasPage() {
               </h1>
 
               <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-white/60 sm:mt-2 sm:text-sm">
-                Guarda una copia de tus datos y restaúrala si alguna vez fuera necesario.
+                Guarda una copia de los datos o una copia integral de la aplicación para recuperarla si alguna vez fuera necesario.
               </p>
             </div>
 
@@ -434,10 +459,10 @@ export default function CopiasPage() {
                   Copia
                 </p>
                 <p className="mt-1 text-xl font-bold text-white">
-                  Completa
+                  Rápida
                 </p>
                 <p className="mt-0.5 text-[10px] text-white/45">
-                  Un único archivo JSON
+                  Datos principales · JSON
                 </p>
               </div>
 
@@ -470,6 +495,28 @@ export default function CopiasPage() {
           </section>
         )}
 
+        <section className="mt-4 overflow-hidden rounded-2xl border border-[#00A79C]/30 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.035)] sm:mt-5">
+          <div className="bg-[#0F2742] px-4 py-4 text-white sm:px-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#4DD4CA]"><IconoCopia /></span>
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#4DD4CA]">Recuperación integral</p>
+                <h2 className="mt-0.5 text-lg font-bold">Copia integral de la aplicación</h2>
+                <p className="mt-0.5 text-[11px] text-white/55">Un ZIP con todo lo necesario para reconstruir Manager.</p>
+              </div>
+            </div>
+          </div>
+          <div className="p-4 sm:p-5">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {["Código de la aplicación","Todas las tablas de datos","Fotografías originales","Esquema e instrucciones"].map((item)=><div key={item} className="rounded-xl bg-[#FBFCFD] px-3 py-3 text-xs font-semibold text-[#17324D]"><span className="mr-2 text-[#008F86]">✓</span>{item}</div>)}
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">Guárdala en una carpeta privada. Por seguridad, no incluye contraseñas ni claves privadas; las conexiones con Google se vuelven a autorizar si se necesita recuperar la aplicación. La descarga puede tardar un momento.</p>
+            <button type="button" onClick={descargarIntegral} disabled={generandoIntegral || generando || restaurando} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#00A79C] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#008F86] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+              <IconoDescarga />{generandoIntegral ? "Creando copia integral…" : "Descargar copia integral (ZIP)"}
+            </button>
+          </div>
+        </section>
+
         <div className="mt-4 grid gap-4 sm:mt-5 xl:grid-cols-2">
           {/* DESCARGA */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.035)]">
@@ -484,7 +531,7 @@ export default function CopiasPage() {
                     Exportar
                   </p>
                   <h2 className="mt-0.5 text-lg font-bold">
-                    Copia completa de datos
+                    Copia rápida de datos
                   </h2>
                   <p className="mt-0.5 text-[11px] text-white/55">
                     Descarga los datos principales en un único archivo.
@@ -535,7 +582,7 @@ export default function CopiasPage() {
               <button
                 type="button"
                 onClick={descargarCopia}
-                disabled={generando || restaurando}
+                disabled={generando || restaurando || generandoIntegral}
                 className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#00A79C] px-4 text-sm font-bold text-white transition hover:bg-[#008F86] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <IconoDescarga />
@@ -578,7 +625,7 @@ export default function CopiasPage() {
                 type="file"
                 accept=".json,application/json"
                 onChange={seleccionarArchivo}
-                disabled={restaurando}
+                disabled={restaurando || generandoIntegral}
                 className="block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#17324D] file:mr-3 file:border-0 file:bg-transparent file:text-xs file:font-bold file:text-[#008F86] focus:border-[#00A79C]/60 focus:outline-none focus:ring-2 focus:ring-[#00A79C]/10 disabled:opacity-60"
               />
 
@@ -669,6 +716,7 @@ export default function CopiasPage() {
                 disabled={
                   restaurando ||
                   generando ||
+                  generandoIntegral ||
                   !copiaSeleccionada
                 }
                 className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
